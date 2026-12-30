@@ -69,6 +69,12 @@
       "Due Date": "Pay before the due date on this payslip.",
       "Keep the Receipt": "Keep your bank receipt until the payment shows in Payments."
     },
+    "Grade Tracker": {
+      "Import": "Import Marks brings this semester’s marks and targets from the Grade Tracker web app at toi2.github.io/grade_tracker. In the tracker, open Menu and press Export Data first.",
+      "What Changes": "You see a list before anything changes. Only current courses found in the file are replaced. Weights must add up to 100. Due dates and custom grade cut-offs are not brought over.",
+      "Export": "Export for Grade Tracker saves your past and current courses as semester-data.json. Importing it in the tracker REPLACES everything there (it asks first), so export from the tracker before you do.",
+      "Another Account": "The Backup button at the top opens only on the account that made it. To give your marks to a different account, export here and use Import Marks there."
+    },
     "Best Retakes": {
       "Ranking": "Courses are ranked by how much your CGPA would rise if you retook them and got an A.",
       "Gain": "The green number is that rise, worked out over your expected credits.",

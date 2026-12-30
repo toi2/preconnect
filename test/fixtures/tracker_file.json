@@ -1,0 +1,188 @@
+{
+  "version": 4,
+  "semesters": [
+    {
+      "name": "Fall 2026",
+      "courses": [
+        {
+          "name": "CSE320 Operating Systems",
+          "credits": "3",
+          "components": [
+            {
+              "name": "Attendance",
+              "score": "5",
+              "outOf": "5",
+              "weight": "5"
+            },
+            {
+              "name": "Quiz 1",
+              "score": "12",
+              "outOf": "15",
+              "weight": ""
+            },
+            {
+              "name": "Quiz 2",
+              "score": "",
+              "outOf": "15",
+              "weight": ""
+            },
+            {
+              "name": "Assignment 1",
+              "score": "8",
+              "outOf": "10",
+              "weight": "5"
+            },
+            {
+              "name": "Assignment 2",
+              "score": "",
+              "outOf": "10",
+              "weight": "5"
+            },
+            {
+              "name": "Mid",
+              "score": "23",
+              "outOf": "30",
+              "weight": "30"
+            },
+            {
+              "name": "Final",
+              "score": "",
+              "outOf": "40",
+              "weight": "40",
+              "due": "2026-12-30"
+            }
+          ],
+          "manualCGPA": "",
+          "bonusMarks": "2",
+          "mode": "detailed",
+          "bestOf": {
+            "quiz": {
+              "count": 3,
+              "weight": "15"
+            }
+          },
+          "target": "B+"
+        },
+        {
+          "name": "MAT 216 Linear Algebra",
+          "credits": "3",
+          "components": [
+            {
+              "name": "Mid",
+              "score": "30",
+              "outOf": "50",
+              "weight": "50"
+            },
+            {
+              "name": "Final",
+              "score": "",
+              "outOf": "50",
+              "weight": "50"
+            }
+          ],
+          "manualCGPA": "3.3",
+          "bonusMarks": "0",
+          "mode": "quick"
+        },
+        {
+          "name": "CSE-421 Networks",
+          "credits": "3",
+          "components": [
+            {
+              "name": "Mid",
+              "score": "20",
+              "outOf": "30",
+              "weight": "30"
+            },
+            {
+              "name": "Final",
+              "score": "",
+              "outOf": "60",
+              "weight": "60"
+            }
+          ],
+          "manualCGPA": "",
+          "bonusMarks": "0",
+          "mode": "detailed"
+        },
+        {
+          "name": "PHY112 Physics",
+          "credits": "3",
+          "components": [
+            {
+              "name": "Mid",
+              "score": "40",
+              "outOf": "50",
+              "weight": "50"
+            },
+            {
+              "name": "Final",
+              "score": "",
+              "outOf": "50",
+              "weight": "50"
+            }
+          ],
+          "manualCGPA": "",
+          "bonusMarks": "0",
+          "mode": "detailed",
+          "retaken": true
+        },
+        {
+          "name": "Reading group",
+          "credits": "3",
+          "components": [
+            {
+              "name": "Mid",
+              "score": "10",
+              "outOf": "50",
+              "weight": "50"
+            },
+            {
+              "name": "Final",
+              "score": "",
+              "outOf": "50",
+              "weight": "50"
+            }
+          ],
+          "manualCGPA": "",
+          "bonusMarks": "0",
+          "mode": "detailed"
+        }
+      ]
+    },
+    {
+      "name": "Spring 2025",
+      "courses": [
+        {
+          "name": "CSE320 Operating Systems",
+          "credits": "3",
+          "components": [
+            {
+              "name": "Mid",
+              "score": "10",
+              "outOf": "50",
+              "weight": "50"
+            },
+            {
+              "name": "Final",
+              "score": "",
+              "outOf": "50",
+              "weight": "50"
+            }
+          ],
+          "manualCGPA": "",
+          "bonusMarks": "0",
+          "mode": "detailed"
+        },
+        {
+          "name": "ENG101 English",
+          "credits": "3",
+          "components": [],
+          "manualCGPA": "4",
+          "bonusMarks": "0",
+          "mode": "quick"
+        }
+      ]
+    }
+  ]
+}

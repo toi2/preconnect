@@ -10,14 +10,20 @@ import 'package:preconnect/api/course_parts.dart';
 import 'package:preconnect/api/repository_cache.dart';
 import 'package:preconnect/api/seat_status.dart';
 import 'package:preconnect/model/course_marks.dart';
+import 'package:preconnect/model/json_check.dart';
 import 'package:preconnect/model/progress_info.dart';
 import 'package:preconnect/model/section_info.dart' as section;
+import 'package:preconnect/model/tracker_file.dart' deferred as grade_tracker;
+import 'package:preconnect/model/tracker_file.dart'
+    show TrackerEntry, TrackerFile, TrackerPlan, TrackerSemester;
 import 'package:preconnect/pages/shared_widgets/metric_tile.dart';
 import 'package:preconnect/pages/shared_widgets/course_tile.dart';
 import 'package:preconnect/pages/shared_widgets/code_import.dart';
 import 'package:preconnect/pages/shared_widgets/code_share.dart';
+import 'package:preconnect/pages/shared_widgets/json_files.dart';
 import 'package:preconnect/pages/ui_kit.dart';
 import 'package:preconnect/tools/account_seal.dart';
+import 'package:preconnect/tools/app_log.dart';
 import 'package:preconnect/tools/app_storage.dart';
 import 'package:preconnect/tools/cdn_cache.dart';
 import 'package:preconnect/tools/storage_keys.dart';
@@ -42,6 +48,7 @@ class CgpaCalculatorPage extends StatefulWidget {
     required this.currentCgpa,
     required this.suggested,
     required this.onRefresh,
+    this.jsonFiles = const JsonFiles(),
   });
 
   final ProgressInfo info;
@@ -49,6 +56,7 @@ class CgpaCalculatorPage extends StatefulWidget {
   final String currentCgpa;
   final List<CurriculumCourse> suggested;
   final Future<CgpaInputs?> Function() onRefresh;
+  final JsonFiles jsonFiles;
 
   @override
   State<CgpaCalculatorPage> createState() => _CgpaCalculatorPageState();
@@ -72,6 +80,8 @@ class _CgpaCalculatorPageState extends State<CgpaCalculatorPage> {
   late String _cgpa = widget.currentCgpa;
   late List<CurriculumCourse> _suggested = widget.suggested;
   bool _isRefreshing = false;
+  bool _isTrackerBusy = false;
+  String? _trackerNote;
   final TextEditingController _codeController = TextEditingController();
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
@@ -344,11 +354,13 @@ class _CgpaCalculatorPageState extends State<CgpaCalculatorPage> {
     } catch (_) {}
   }
 
+  int get _currentSession => _currentCourses
+      .map((draft) => draft.sessionId)
+      .firstWhere((id) => id > 0, orElse: () => 0);
+
   void _restoreMarks(Object? saved) {
     if (saved is! Map) return;
-    final session = _currentCourses
-        .map((draft) => draft.sessionId)
-        .firstWhere((id) => id > 0, orElse: () => 0);
+    final session = _currentSession;
     final drafts = {
       for (final draft in _currentCourses) draft.codeValue: draft,
     };
@@ -700,6 +712,8 @@ class _CgpaCalculatorPageState extends State<CgpaCalculatorPage> {
                 ),
               ),
             ),
+          const Gap(4),
+          ..._buildTrackerSection(context),
         ],
       ),
     );
@@ -718,6 +732,268 @@ class _CgpaCalculatorPageState extends State<CgpaCalculatorPage> {
       ],
     ),
   );
+
+  List<Widget> _buildTrackerSection(BuildContext context) {
+    final busy = _isTrackerBusy || _isRefreshing;
+    return [
+      AppSectionHeader(title: 'Grade Tracker', help: 'Grade Tracker'),
+      const Gap(12),
+      AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _wideButton(
+              AppActionButton(
+                onPressed: busy ? null : () => _runTracker(_importTracker),
+                icon: Icons.file_download_outlined,
+                label: 'Import Marks',
+              ),
+            ),
+            const Gap(12),
+            Builder(
+              builder: (buttonContext) => _wideButton(
+                AppActionButton(
+                  onPressed: busy
+                      ? null
+                      : () => _runTracker(() => _exportTracker(buttonContext)),
+                  icon: Icons.ios_share_rounded,
+                  label: 'Export for Grade Tracker',
+                ),
+              ),
+            ),
+            if (_trackerNote case final note?) ...[
+              const Gap(12),
+              Text(
+                note,
+                style: TextStyle(
+                  color: AppPalette.textSecondary(context),
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ];
+  }
+
+  Widget _wideButton(Widget button) => AppControl(
+    child: LayoutBuilder(
+      builder: (context, constraints) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: constraints.maxWidth,
+            minHeight: constraints.maxHeight,
+          ),
+          child: button,
+        ),
+      ),
+    ),
+  );
+
+  void _sayTracker(String message) {
+    showAppBanner(message);
+    if (kIsWeb && mounted) setState(() => _trackerNote = message);
+  }
+
+  Future<void> _runTracker(Future<void> Function() action) async {
+    if (_isTrackerBusy) return;
+    setState(() {
+      _isTrackerBusy = true;
+      _trackerNote = null;
+    });
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _isTrackerBusy = false);
+    }
+  }
+
+  Future<void> _importTracker() async {
+    final TrackerFile tracker;
+    try {
+      final file = await widget.jsonFiles.pick();
+      if (!mounted || file == null) return;
+      checkFileSize(await file.length());
+      final bytes = await file.readAsBytes();
+      await grade_tracker.loadLibrary();
+      tracker = grade_tracker.TrackerFile.decode(bytes);
+    } on FileException catch (error) {
+      if (!mounted) return;
+      _sayTracker(error.message);
+      return;
+    } catch (error) {
+      unawaited(AppLog.write('CGPA file read failed: $error'));
+      if (!mounted) return;
+      _sayTracker('Could not read the file.');
+      return;
+    }
+    if (!mounted) return;
+    final plan = tracker.plan(
+      current: [for (final draft in _currentCourses) draft.codeValue],
+      filled: {
+        for (final draft in _currentCourses)
+          if (draft.marks != null ||
+              draft.gradePicked ||
+              draft.target != kDefaultTarget)
+            draft.codeValue,
+      },
+      marked: {
+        for (final draft in _currentCourses)
+          if ((draft.marks?.graded ?? 0) > 0) draft.codeValue,
+      },
+    );
+    if (plan.courses.isEmpty && plan.skipped.isEmpty) {
+      _sayTracker('No course in this file matches your current courses.');
+      return;
+    }
+    await showAppConfirmationWithActionDialog(
+      context,
+      icon: Icons.file_download_outlined,
+      title: plan.courses.isEmpty ? 'Nothing to Import' : 'Import Marks?',
+      message: plan.describe(),
+      confirmLabel: plan.courses.isEmpty ? 'OK' : 'Import',
+      onConfirm: () => _applyImport(plan),
+    );
+  }
+
+  Future<void> _applyImport(TrackerPlan plan) async {
+    if (!mounted || plan.courses.isEmpty) return;
+    try {
+      setState(() {
+        for (final draft in _currentCourses) {
+          final next = plan.courses[draft.codeValue];
+          if (next == null) continue;
+          draft
+            ..unsavedParts = null
+            ..ownParts = true
+            ..target = next.target
+            ..gradePicked = next.pickedGrade != null
+            ..grade = next.pickedGrade ?? 'A';
+          next.pickedGrade == null
+              ? draft.applyMarks(next.marks)
+              : draft.marks = next.marks;
+        }
+      });
+      await _saveToStorage();
+      _sayTracker(
+        'Imported marks for ${countLabel(plan.courses.length, 'course')}.',
+      );
+    } catch (error) {
+      unawaited(AppLog.write('CGPA import failed: $error'));
+      if (!mounted) return;
+      _sayTracker('Could not import your marks.');
+      setState(_reseed);
+      await _loadFromStorage();
+    }
+  }
+
+  String _trackerSemester(String raw) {
+    final value = raw.trim();
+    final id = int.tryParse(value);
+    final text = id != null && semesterKeyFor(id) != null
+        ? '${semesterKeyFor(id)!.split('-').first} ${id ~/ 10}'
+        : value;
+    final season = RegExp(
+      'spring|summer|fall',
+      caseSensitive: false,
+    ).firstMatch(text)?[0]?.toLowerCase();
+    final year = RegExp(r'20\d{2}').firstMatch(text)?[0];
+    if (season != null && year != null) {
+      return '${season[0].toUpperCase()}${season.substring(1)} $year';
+    }
+    return value.isEmpty ? 'Earlier semesters' : value;
+  }
+
+  List<TrackerSemester> _trackerSemesters() {
+    final latest = <String, _CompletedCourseDraft>{};
+    for (final draft in _completedCourses) {
+      if (draft.toCompletedSnapshot().countsToGpa) {
+        latest[draft.codeValue] = draft;
+      }
+    }
+    final repeating = {
+      for (final draft in _currentCourses)
+        if ((draft.gradePicked || draft.marks?.grade != null) &&
+            draft.toSnapshot().countsToGpa)
+          draft.codeValue,
+    };
+    TrackerEntry past(_CompletedCourseDraft draft) {
+      final snapshot = draft.toCompletedSnapshot();
+      return grade_tracker.TrackerEntry(
+        code: draft.codeValue,
+        title: draft.titleValue,
+        credits: draft.creditValue,
+        points: snapshot.gradePoint,
+        quick: true,
+        retaken:
+            snapshot.countsToGpa &&
+            (latest[draft.codeValue] != draft ||
+                repeating.contains(draft.codeValue)),
+      );
+    }
+
+    TrackerEntry running(_CurrentCourseDraft draft) {
+      final split = draft.split;
+      return grade_tracker.TrackerEntry(
+        code: draft.codeValue,
+        title: draft.titleValue,
+        credits: draft.creditValue,
+        points: _gradePointFor(draft.grade),
+        quick: draft.gradePicked,
+        marks:
+            draft.marks ??
+            (split == null ? null : CourseMarks.fromParts(split)),
+        target: draft.target,
+      );
+    }
+
+    final session = _currentSession;
+    return [
+      for (final MapEntry(key: semester, value: drafts)
+          in _completedGroups.entries)
+        (
+          name: _trackerSemester(semester),
+          courses: [for (final draft in drafts) past(draft)],
+        ),
+      if (_currentCourses.isNotEmpty)
+        (
+          name: semesterKeyFor(session) == null
+              ? 'Current semester'
+              : _trackerSemester('$session'),
+          courses: [for (final draft in _currentCourses) running(draft)],
+        ),
+    ];
+  }
+
+  Future<void> _exportTracker(BuildContext buttonContext) async {
+    try {
+      await grade_tracker.loadLibrary();
+      final semesters = _trackerSemesters();
+      if (semesters.isEmpty) {
+        _sayTracker('There is nothing to export yet.');
+        return;
+      }
+      final (content, gradeOnly) = grade_tracker.trackerExport(semesters);
+      if (!buttonContext.mounted) return;
+      await widget.jsonFiles.share(
+        buttonContext,
+        content,
+        grade_tracker.kTrackerFileName,
+      );
+      if (mounted && gradeOnly.isNotEmpty) {
+        _sayTracker(
+          'Only the grade was exported for ${gradeOnly.join(', ')}: '
+          'the tracker cannot hold its best-of marks.',
+        );
+      }
+    } catch (error) {
+      unawaited(AppLog.write('CGPA export failed: $error'));
+      if (!mounted) return;
+      _sayTracker('Could not export your courses.');
+    }
+  }
 
   Widget _buildAddCoursesCard({
     required String label,
