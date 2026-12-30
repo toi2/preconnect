@@ -96,11 +96,36 @@ void main() {
     await _settle(tester);
   }
 
+  Map<String, dynamic>? storedMarks(String code) =>
+      (_stored()['courseMarks'] as Map)[code] as Map<String, dynamic>?;
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await _settle(tester);
+  }
+
+  Finder chip(String label) => find.widgetWithText(AppSelectChip, label);
+
+  Future<void> edit(WidgetTester tester) => tap(tester, find.text('Edit'));
+
   Future<void> scenario1(WidgetTester tester) async {
     await show(tester, [_section('CSE320')]);
     expect(badge(tester), 'A');
     await open(tester, 'CSE320');
     expect(find.text('No Marks Yet'), findsOneWidget);
+    expect(find.text('Worth 40'), findsNothing);
+    expect(find.textContaining('Participation 5, Quiz 15'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Edit What Counts')),
+      isSemantics(hasExpandedState: true, isExpanded: false),
+    );
+    await edit(tester);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Edit What Counts')),
+      isSemantics(hasExpandedState: true, isExpanded: true),
+    );
     expect(find.text('Worth 40'), findsOneWidget);
     final controls = find.byWidgetPredicate(
       (widget) =>
@@ -172,17 +197,6 @@ void main() {
     expect(badge(tester), 'B+');
   }
 
-  Map<String, dynamic>? storedMarks(String code) =>
-      (_stored()['courseMarks'] as Map)[code] as Map<String, dynamic>?;
-
-  Future<void> tap(WidgetTester tester, Finder finder) async {
-    await tester.ensureVisible(finder);
-    await tester.tap(finder);
-    await _settle(tester);
-  }
-
-  Finder chip(String label) => find.widgetWithText(AppSelectChip, label);
-
   Future<void> add(WidgetTester tester, String name, String worth) async {
     await tap(tester, find.text('Add Part'));
     await tap(tester, chip(name));
@@ -193,6 +207,8 @@ void main() {
     await show(tester, [_section('CSE320')]);
     await open(tester, 'CSE320');
     expect(find.text('Save'), findsNothing);
+    expect(find.text('Add Part'), findsNothing);
+    await edit(tester);
     expect(find.text('Add Part'), findsOneWidget);
     expect(chip('Worth 40'), findsOneWidget);
     expect(find.text('Best 3 of 4'), findsOneWidget);
@@ -210,6 +226,7 @@ void main() {
     await tap(tester, find.text('Cancel'));
     expect(find.text('On Track for B-'), findsOneWidget);
 
+    await edit(tester);
     await add(tester, 'Project', '10');
     expect(find.text('Take 10 off to reach 100'), findsOneWidget);
     expect(find.text('Save'), findsNothing);
@@ -217,6 +234,7 @@ void main() {
     await tap(tester, chip('30').last);
     await tap(tester, find.text('Save'));
     expect(find.text('On Track for B-'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
     expect(storedMarks('CSE320'), containsPair('own', true));
     expect(storedMarks('CSE320')!['parts'], hasLength(6));
 
@@ -308,6 +326,7 @@ void main() {
     expect(find.text('No Marks Yet'), findsOneWidget);
     expect(find.text('Best 3 of 4'), findsOneWidget);
     expect(storedMarks('XYZ999')!['parts'], hasLength(6));
+    await edit(tester);
     await tap(tester, find.byTooltip('Add Quiz'));
     expect(find.text('Best 3 of 5'), findsOneWidget);
     await tap(tester, find.text('Best 3 of 5'));
@@ -366,6 +385,7 @@ void main() {
       'XYZ999': {'Mid': 40, 'Final': 60},
     });
     expect(find.text('Add 100 more to reach 100'), findsNothing);
+    await edit(tester);
     expect(find.text('Worth 60'), findsOneWidget);
     await close(tester);
 
@@ -376,6 +396,7 @@ void main() {
       'CSE320': {'Attendance': 5, 'Quiz': 15, 'Mid': 35, 'Final': 45},
     });
     await open(tester, 'CSE320');
+    await edit(tester);
     expect(find.text('Worth 35'), findsOneWidget);
     expect(find.text('On Track for A'), findsOneWidget);
     await close(tester);
@@ -399,6 +420,7 @@ void main() {
     await show(tester, [_section('CSE320')]);
     expect(badge(tester), 'C');
     await open(tester, 'CSE320');
+    await edit(tester);
     expect(find.text('Worth 50'), findsOneWidget);
     await tap(tester, chip('Worth 50'));
     await tap(tester, chip('45'));
@@ -412,6 +434,7 @@ void main() {
     });
     await show(tester, [_section('CSE320')]);
     await open(tester, 'CSE320');
+    await edit(tester);
     expect(find.text('Worth 45'), findsOneWidget);
     expect(find.text('Worth 60'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -509,10 +532,10 @@ void main() {
     expect(find.text('1. What Counts'), findsOneWidget);
     expect(find.text('2. Your Marks'), findsOneWidget);
     expect(find.text('3. What You Need'), findsOneWidget);
-    expect(find.text('For an A: about 90% in the rest'), findsOneWidget);
+    expect(find.text('For an A: about 90% in the rest'), findsNWidgets(2));
     await tap(tester, chip('A'));
     await tap(tester, find.text('B+').last);
-    expect(find.text('For a B+: about 80% in the rest'), findsOneWidget);
+    expect(find.text('For a B+: about 80% in the rest'), findsNWidgets(2));
     expect(storedMarks('CSE320'), containsPair('target', 'B+'));
     expect(storedMarks('CSE320')!['parts'], isEmpty);
     await close(tester);
@@ -521,10 +544,10 @@ void main() {
     await show(tester, [_section('CSE320'), _section('MAT216')]);
     await tap(tester, find.text('Add Marks').first);
     expect(chip('B+'), findsOneWidget);
-    expect(find.text('Worth 40'), findsOneWidget);
+    expect(find.textContaining('Final 40'), findsOneWidget);
     await enter(tester, [(12, '24')]);
     expect(find.text('For a B+: 33.5 / 40 in the rest'), findsNothing);
-    expect(find.text('For a B+: about 80% in the rest'), findsNWidgets(2));
+    expect(find.text('For a B+: about 80% in the rest'), findsNWidgets(3));
     await close(tester);
     expect(find.text(hint), findsNothing);
     expect(find.text('On track for B+'), findsOneWidget);
@@ -570,6 +593,18 @@ void main() {
       await _settle(tester);
       shared = ['ui_chrome.dart', 'ui_core.dart'];
       await tester.tap(find.text('Add Marks'));
+      await _settle(tester);
+      await tester.scrollUntilVisible(
+        find.text('Edit'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Edit')),
+        alignment: 0.5,
+      );
+      await _settle(tester);
+      await tester.tap(find.text('Edit'));
       await _settle(tester);
       for (var i = 0; i < 12; i++) {
         await tester.drag(find.byType(SheetListView), const Offset(0, -400));

@@ -336,6 +336,8 @@ class _MarksEditor extends StatefulWidget {
     required this.onPickWeight,
     required this.onEditParts,
     required this.onTarget,
+    required this.partsOpen,
+    required this.onToggleParts,
   });
 
   final CourseMarks marks;
@@ -346,6 +348,8 @@ class _MarksEditor extends StatefulWidget {
   final _PickName onPickName;
   final _PickWeight onPickWeight;
   final ValueChanged<CourseMarks> onEditParts;
+  final bool partsOpen;
+  final VoidCallback onToggleParts;
 
   @override
   State<_MarksEditor> createState() => _MarksEditorState();
@@ -398,16 +402,26 @@ class _MarksEditorState extends State<_MarksEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _MarksSummary(marks: _marks, points: widget.points),
-        _step(context, '1. What Counts', 'Parts and what each is worth'),
-        _PartsList(marks: _marks, onReweigh: _reweigh, onDelete: _deletePart),
-        const Gap(12),
-        _AddPartButton(
+        _MarksSummary(
           marks: _marks,
-          onPickName: widget.onPickName,
-          onPickWeight: widget.onPickWeight,
-          onAdded: _changeParts,
+          points: widget.points,
+          need: _needLine(_marks, widget.target),
         ),
+        _PartsFold(
+          marks: _marks,
+          open: widget.partsOpen,
+          onToggle: widget.onToggleParts,
+        ),
+        if (widget.partsOpen) ...[
+          _PartsList(marks: _marks, onReweigh: _reweigh, onDelete: _deletePart),
+          const Gap(12),
+          _AddPartButton(
+            marks: _marks,
+            onPickName: widget.onPickName,
+            onPickWeight: widget.onPickWeight,
+            onAdded: _changeParts,
+          ),
+        ],
         _step(context, '2. Your Marks', 'Leave blank until you get it'),
         for (var i = 0; i < _marks.parts.length; i++) ...[
           if (i > 0) const Gap(12),
@@ -498,11 +512,92 @@ class _MarksEditorState extends State<_MarksEditor> {
   }
 }
 
+class _PartsFold extends StatelessWidget {
+  const _PartsFold({
+    required this.marks,
+    required this.open,
+    required this.onToggle,
+  });
+
+  final CourseMarks marks;
+  final bool open;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = [
+      for (final part in marks.parts)
+        '${part.name} ${formatMarks(part.weight)}',
+    ].join(', ');
+    final heading = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const AppSectionTitle(title: '1. What Counts'),
+        const Gap(2),
+        Text(
+          open ? 'Parts and what each is worth' : summary,
+          maxLines: open ? null : 1,
+          overflow: open ? null : TextOverflow.ellipsis,
+          style: TextStyle(
+            color: AppPalette.textSecondary(context),
+            fontSize: 12,
+          ),
+        ),
+      ],
+    );
+    final button = Semantics(
+      container: true,
+      button: true,
+      expanded: open,
+      excludeSemantics: true,
+      label: 'Edit What Counts',
+      onTap: onToggle,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: AppControl(
+          child: AppActionButton(
+            onPressed: onToggle,
+            icon: open ? Icons.check_rounded : Icons.edit_outlined,
+            label: open ? 'Done' : 'Edit',
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 10),
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            _isTight(context, constraints.maxWidth)
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  heading,
+                  const Gap(6),
+                  Align(alignment: Alignment.centerRight, child: button),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: heading),
+                  const Gap(12),
+                  button,
+                ],
+              ),
+      ),
+    );
+  }
+}
+
 class _MarksSummary extends StatelessWidget {
-  const _MarksSummary({required this.marks, required this.points});
+  const _MarksSummary({
+    required this.marks,
+    required this.points,
+    required this.need,
+  });
 
   final CourseMarks marks;
   final double? Function(String grade) points;
+  final String need;
 
   @override
   Widget build(BuildContext context) {
@@ -523,6 +618,15 @@ class _MarksSummary extends StatelessWidget {
                 ? 'Grade $grade'
                 : 'On Track for $grade',
             '${formatMarks(total)} / ${marks.hasMarks && !done ? formatMarks(marks.gradedWeight) : '100'}',
+          ),
+          const Gap(4),
+          Text(
+            need,
+            style: TextStyle(
+              color: AppPalette.primary,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const Gap(12),
           MetricStrip(

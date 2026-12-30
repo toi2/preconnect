@@ -1617,6 +1617,7 @@ class _CgpaCalculatorPageState extends State<CgpaCalculatorPage> {
   }) async {
     var showsMarks = toMarks || draft.marks != null || !draft.gradePicked;
     var resets = 0;
+    var partsOpen = false;
     final selected = await showAppBottomSheet<String>(
       context,
       title: draft.codeValue,
@@ -1691,6 +1692,9 @@ class _CgpaCalculatorPageState extends State<CgpaCalculatorPage> {
                     onPickName: _pickMarkPart,
                     onPickWeight: _pickMarkWeight,
                     onEditParts: editParts,
+                    partsOpen: partsOpen,
+                    onToggleParts: () =>
+                        setSheetState(() => partsOpen = !partsOpen),
                     onTarget: (value) {
                       setState(() => draft.target = value);
                       setSheetState(() {});

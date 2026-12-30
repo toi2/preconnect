@@ -151,8 +151,8 @@
       "Cancel": "Cancel a booking you no longer need so others can use the slot."
     },
     "Marks": {
-      "Three Steps": "Tap Add Marks on a course, then work down: 1. What counts, 2. Your marks, 3. What you need.",
-      "Parts": "Known courses already have their parts. For the rest, tap Add Part, then pick a name and what it is worth. You can change what a part is worth at any time. Save appears when the total is exactly 100.",
+      "Three Steps": "Tap Add Marks on a course, then work down: 1. What counts, 2. Your marks, 3. What you need. The top card already says what you need for your target.",
+      "Parts": "Known courses already have their parts. For the rest, tap Add Part, then pick a name and what it is worth. You can change what a part is worth at any time. Save appears when the total is exactly 100. Once it is, step 1 folds to one line, so tap Edit to change it.",
       "Marks": "Under Got, type what you received, and under Out of, what it was marked out of. Leave Got empty until you have it.",
       "More Scores": "A quiz starts with four scores. Tap plus to add another, and the bin beside one to delete it.",
       "Best Count": "Quizzes count the best 3 of 4. If your faculty counts more or fewer, choose how many. The highest ones are used.",
